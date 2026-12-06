@@ -95,16 +95,47 @@ function drawCode(g,code){
   g.beginPath();g.moveTo(n[0],n[1]);
   for(let i=2;i<n.length-2;i+=2)g.quadraticCurveTo(n[i],n[i+1],(n[i]+n[i+2])/2,(n[i+1]+n[i+3])/2);
   g.lineTo(n[n.length-2],n[n.length-1]);g.stroke()}}
+/* texto escrito "a mano con el dedo": se dibuja la palabra con una letra manuscrita, se reduce a un solo trazo fino y se tiembla un poco */
+const HF='"Bradley Hand","Bradley Hand ITC","Noteworthy","Marker Felt","Segoe Print","Comic Sans MS",cursive';
+function thin(a,w,h){let ch=true,it=0;while(ch&&it++<80){ch=false;for(let s=0;s<2;s++){const del=[];
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!a[p])continue;
+  const p2=a[p-w],p3=a[p-w+1],p4=a[p+1],p5=a[p+w+1],p6=a[p+w],p7=a[p+w-1],p8=a[p-1],p9=a[p-w-1];
+  const B=p2+p3+p4+p5+p6+p7+p8+p9;if(B<2||B>6)continue;
+  const A=(!p2&&p3?1:0)+(!p3&&p4?1:0)+(!p4&&p5?1:0)+(!p5&&p6?1:0)+(!p6&&p7?1:0)+(!p7&&p8?1:0)+(!p8&&p9?1:0)+(!p9&&p2?1:0);
+  if(A!==1)continue;
+  if(s===0){if(p2&&p4&&p6)continue;if(p4&&p6&&p8)continue}else{if(p2&&p4&&p8)continue;if(p2&&p6&&p8)continue}
+  del.push(p)}
+ if(del.length){ch=true;for(const p of del)a[p]=0}}}}
+function trace(a,w,h){const seen=new Uint8Array(w*h),paths=[],D=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+ const nb=p=>{const r=[],x=p%w,y=(p/w)|0;for(const[dx,dy]of D){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h&&a[Y*w+X])r.push(Y*w+X)}return r};
+ const walk=s=>{const path=[];let p=s;while(p!==undefined){seen[p]=1;path.push([p%w,(p/w)|0]);p=nb(p).find(q=>!seen[q])}if(path.length>=3)paths.push(path)};
+ for(let p=0;p<w*h;p++)if(a[p]&&!seen[p]&&nb(p).length===1)walk(p);
+ for(let p=0;p<w*h;p++)if(a[p]&&!seen[p])walk(p);return paths}
+function smooth(P,k){for(let r=0;r<k;r++){const Q=P;P=Q.map((p,i)=>i===0||i===Q.length-1?p:[(Q[i-1][0]+p[0]*2+Q[i+1][0])/4,(Q[i-1][1]+p[1]*2+Q[i+1][1])/4])}return P}
+const FS=72;
+function inkLine(txt){
+ const c=document.createElement('canvas'),g=c.getContext('2d');g.font='700 '+FS+'px '+HF;
+ const tw=Math.ceil(g.measureText(txt).width)+40,th=Math.round(FS*1.7);c.width=tw;c.height=th;
+ g.font='700 '+FS+'px '+HF;g.fillStyle='#fff';g.fillRect(0,0,tw,th);g.fillStyle='#000';g.fillText(txt,20,FS*1.1);
+ const d=g.getImageData(0,0,tw,th).data,m=new Uint8Array(tw*th);
+ for(let i=0;i<tw*th;i++)m[i]=((d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8)<140?1:0;
+ thin(m,tw,th);return{paths:trace(m,tw,th),w:tw}}
+function wrapLines(txt,maxw){const g=document.createElement('canvas').getContext('2d');g.font='700 '+FS+'px '+HF;
+ const L=[];let line='';for(const wd of txt.trim().split(/\s+/)){const t=line?line+' '+wd:wd;if(g.measureText(t).width>maxw&&line){L.push(line);line=wd}else line=t}if(line)L.push(line);return L.slice(0,4)}
+function handwrite(g,txt,w,h){
+ const sc=.72,R=Math.random,lines=wrapLines(txt,(w-50)/sc);
+ g.lineCap=g.lineJoin='round';g.strokeStyle='#f2f2f7';g.lineWidth=3.6;
+ lines.forEach((ln,li)=>{const L=inkLine(ln),yl=h*.3+li*sc*84,rot=(R()-.5)*.06,cs=Math.cos(rot),sn=Math.sin(rot),cx=L.w/2,cy=FS*.8,ox=(R()-.5)*10;
+  for(let P of L.paths){
+   P=P.filter((_,i)=>i%2===0||i===P.length-1);if(P.length<2)continue;P=smooth(P,2);
+   const A=.9+R()*.8,f=.15+R()*.1,ph=R()*6.28,ph2=R()*6.28;
+   const Q=P.map((p,i)=>{const dx=(p[0]-cx)*sc+A*Math.sin(i*f+ph),dy=(p[1]-cy)*sc+A*Math.sin(i*f+ph2);return[w/2+ox+dx*cs-dy*sn,yl+dx*sn+dy*cs]});
+   g.beginPath();g.moveTo(Q[0][0],Q[0][1]);
+   for(let i=1;i<Q.length-1;i++)g.quadraticCurveTo(Q[i][0],Q[i][1],(Q[i][0]+Q[i+1][0])/2,(Q[i][1]+Q[i+1][1])/2);
+   g.lineTo(Q[Q.length-1][0],Q[Q.length-1][1]);g.stroke()}})}
 function renderItem(it){
  fit();if(!it)return;const g=cn.getContext('2d'),w=cn.clientWidth,h=cn.clientHeight;
- if(it.text){
-  const top=$('sa').offsetHeight+8+44+26,d=new Date();
-  g.fillStyle='#8e8e93';g.font='12px -apple-system,system-ui,sans-serif';g.textAlign='center';
-  g.fillText(d.toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+' a las '+d.toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'}),w/2,top);
-  g.fillStyle='#fff';g.textAlign='left';g.font='700 30px -apple-system,system-ui,sans-serif';
-  const words=it.text.split(/\s+/),maxw=w-40;let line='',y=top+46;
-  for(const wd of words){const t=line?line+' '+wd:wd;if(g.measureText(t).width>maxw&&line){g.fillText(line,20,y);y+=38;line=wd}else line=t}
-  if(line)g.fillText(line,20,y);return}
+ if(it.text){handwrite(g,it.text,w,h);return}
  const sz=Math.min(w*.78,h*.55)/100;
  g.save();g.translate(w/2,h*.45);g.scale(sz,sz);g.translate(-50,-50);
  g.lineCap=g.lineJoin='round';g.strokeStyle='#f2f2f7';g.lineWidth=3.4/sz;drawCode(g,it.code);g.restore()}
