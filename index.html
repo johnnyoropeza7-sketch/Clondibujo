@@ -74,6 +74,14 @@ svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:r
 </div>
 
 <div id="cf" class="scr">
+ <h2>Ajustes</h2>
+ <p>Link del cómplice:</p>
+ <input type="text" id="lnk" readonly>
+ <div class="r"><button class="p" id="cp">Copiar link</button></div>
+ <h2>Fondo de pantalla</h2>
+ <p>Tu foto se verá en la pantalla de bloqueo y en la de inicio.</p>
+ <input type="file" id="wf" accept="image/*">
+ <div class="r"><button id="wq">Quitar fondo</button><button class="p" id="wg">Poner fondo</button></div>
  <h2>Mis imágenes</h2>
  <p>Palabras que, al escribirlas en el teclado, muestran tu imagen en lugar del dibujo interno.</p>
  <input type="text" id="sw" placeholder="foco, bombillo" autocomplete="off" autocapitalize="none">
@@ -291,7 +299,8 @@ function reset(){$('dot').style.opacity=0;pending=null;rendered=false;typed='';$
 
 /* ajustes ocultos (pulsación larga en la hora) */
 let t2=0;
-$('lt').addEventListener('pointerdown',()=>{t2=setTimeout(()=>{show('cf');pd.init();list()},1500)});
+$('lt').addEventListener('pointerdown',()=>{t2=setTimeout(()=>{show('cf');pd.init();list();$('lnk').value=new URL('complice.html',location.href).href},1500)});
+$('cp').onclick=()=>{const i=$('lnk');i.select();i.setSelectionRange(0,999);try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}$('sm').textContent='Link copiado ✓'};
 ['pointerup','pointerleave'].forEach(k=>$('lt').addEventListener(k,()=>clearTimeout(t2)));
 $('sx').onclick=()=>show('lk');
 $('all').textContent='Objetos incluidos: '+D.map(a=>a[0].split(',')[0]).join(', ')+'.';
@@ -308,7 +317,7 @@ function pad(cv){const S={strokes:[],cur:null},g=cv.getContext('2d');
   return S.strokes.filter(q=>q.length>1).map(q=>{const st=Math.max(1,Math.floor(q.length/40)),o=[];for(let i=0;i<q.length;i+=st)o.push(q[i]);o.push(q[q.length-1]);
    return'S'+o.map(([x,y])=>Math.round((x-x0)*s+dx)+' '+Math.round((y-y0)*s+dy)).join(' ')}).join('|')};return S}
 const pd=pad($('sd'));$('sb').onclick=pd.clear;
-function loadImg(f){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(f)})}
+function loadImg(f,m=640){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(f)})}
 function save(){try{localStorage.setItem('nl',JSON.stringify(own));$('sm').textContent=''}catch(e){$('sm').textContent='Memoria llena: borra alguna imagen.';return false}return true}
 $('sg').onclick=async()=>{
  const w=$('sw').value.split(',').map(norm).filter(Boolean);if(!w.length){$('sm').textContent='Escribe al menos una palabra.';return}
@@ -332,4 +341,9 @@ if(C.url&&C.key&&C.sala&&!/TU[-_]/.test(C.url+C.key))sbInit();
 /* deslizar hacia arriba en el bloqueo = "Face ID" (solo si ya hay dibujo listo) */
 let sy=0;$('lk').addEventListener('pointerdown',e=>sy=e.clientY);
 $('lk').addEventListener('pointerup',e=>{if(e.clientY-sy<-90){if(pending)show('hm');else{const l=$('lk');l.classList.remove('sk');void l.offsetWidth;l.classList.add('sk')}}});
+/* fondo de pantalla propio */
+function wall(){const u=localStorage.getItem('nw');['lk','hm'].forEach(id=>{$(id).style.background=u?'linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.18)),url('+u+') center/cover no-repeat':''})}
+wall();
+$('wg').onclick=async()=>{const f=$('wf').files[0];if(!f){$('sm').textContent='Elige una foto.';return}try{localStorage.setItem('nw',await loadImg(f,1000));wall();$('sm').textContent='Fondo puesto ✓'}catch(e){$('sm').textContent='Memoria llena: prueba con otra foto.'}};
+$('wq').onclick=()=>{localStorage.removeItem('nw');wall();$('sm').textContent='Fondo quitado'};
 </script></body></html>
