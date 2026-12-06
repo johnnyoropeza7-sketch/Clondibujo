@@ -40,7 +40,7 @@ function tab(n){['1','2'].forEach(x=>{$('t'+x).classList.toggle('on',x===n);$('b
 $('t1').onclick=()=>tab('1');$('t2').onclick=()=>tab('2');
 async function send(tipo,dato){
  if(!C.url||/TU[-_]/.test(C.url+C.key)){st('Falta configurar config.js');return}
- try{const r=await fetch(C.url+'/rest/v1/mensajes',{method:'POST',headers:{apikey:C.key,Authorization:'Bearer '+C.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({sala,tipo,dato})});
+ try{const r=await fetch(C.url+'/rest/v1/mensajes',{method:'POST',headers:{apikey:C.key,...(String(C.key).startsWith('sb_')?{}:{Authorization:'Bearer '+C.key}),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({sala,tipo,dato})});
   st(r.ok?'Enviado ✓':'No se pudo enviar')}catch(e){st('Sin conexión')}}
 $('s1').onclick=()=>{const w=$('w').value.trim();if(w){send('texto',w);$('w').value=''}};
 $('w').addEventListener('keydown',e=>{if(e.key==='Enter')$('s1').click()});

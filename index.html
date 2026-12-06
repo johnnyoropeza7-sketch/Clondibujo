@@ -321,7 +321,7 @@ function list(){const L=$('sl');L.innerHTML='';own.forEach((e,i)=>{const d=docum
 
 /* cómplice (Supabase): consulta cada 1.5 s los mensajes nuevos de tu sala */
 const C=window.CFG||{};let lastId=0;
-const sbH=()=>({apikey:C.key,Authorization:'Bearer '+C.key});
+const sbH=()=>String(C.key).startsWith('sb_')?{apikey:C.key}:{apikey:C.key,Authorization:'Bearer '+C.key};
 const sbQ=x=>C.url+'/rest/v1/mensajes?sala=eq.'+encodeURIComponent(C.sala)+x;
 async function sbInit(){try{const r=await fetch(sbQ('&select=id&order=id.desc&limit=1'),{headers:sbH()});if(!r.ok)return;const a=await r.json();lastId=a[0]?a[0].id:0;setInterval(sbPoll,1500)}catch(e){}}
 async function sbPoll(){try{const r=await fetch(sbQ('&id=gt.'+lastId+'&order=id.asc&limit=20'),{headers:sbH()});if(!r.ok)return;
