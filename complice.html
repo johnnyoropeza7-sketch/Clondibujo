@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Notas</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px);gap:12px}
+h1{margin:0;font-size:22px;color:#e0a100}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;font:inherit;font-size:16px;font-weight:600;border:0;border-radius:12px;padding:12px;background:#1d1d1f;color:#fff}
+.tabs button.on{background:#d9b13b;color:#000}
+.box{display:none;flex-direction:column;gap:10px;flex:1;min-height:0}.box.on{display:flex}
+input[type=text]{font:inherit;font-size:18px;padding:14px;border-radius:12px;border:0;background:#1d1d1f;color:#fff}
+#cv{flex:1;min-height:200px;width:100%;background:#1d1d1f;border-radius:14px;touch-action:none}
+.r{display:flex;gap:8px}
+.r button{flex:1;font:inherit;font-size:17px;font-weight:600;border:0;border-radius:13px;padding:14px;background:#1d1d1f;color:#fff}
+.r button.p{background:#d9b13b;color:#000}
+#st{min-height:20px;color:#98989f;font-size:14px;text-align:center}
+</style></head><body>
+<h1>Notas</h1>
+<div class="tabs"><button id="t1" class="on">Escribir</button><button id="t2">Dibujar</button></div>
+<div class="box on" id="b1">
+ <input type="text" id="w" placeholder="Escribe aquí…" autocomplete="off" autocapitalize="none">
+ <div class="r"><button class="p" id="s1">Enviar</button></div>
+</div>
+<div class="box" id="b2">
+ <canvas id="cv"></canvas>
+ <div class="r"><button id="bc">Borrar</button><button class="p" id="s2">Enviar</button></div>
+</div>
+<div id="st"></div>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const C=window.CFG||{},sala=new URLSearchParams(location.search).get('s')||C.sala;
+const st=t=>{$('st').textContent=t;if(t)setTimeout(()=>{if($('st').textContent===t)$('st').textContent=''},2500)};
+function tab(n){['1','2'].forEach(x=>{$('t'+x).classList.toggle('on',x===n);$('b'+x).classList.toggle('on',x===n)});if(n==='2')pd.init()}
+$('t1').onclick=()=>tab('1');$('t2').onclick=()=>tab('2');
+async function send(tipo,dato){
+ if(!C.url||/TU[-_]/.test(C.url+C.key)){st('Falta configurar config.js');return}
+ try{const r=await fetch(C.url+'/rest/v1/mensajes',{method:'POST',headers:{apikey:C.key,Authorization:'Bearer '+C.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({sala,tipo,dato})});
+  st(r.ok?'Enviado ✓':'No se pudo enviar')}catch(e){st('Sin conexión')}}
+$('s1').onclick=()=>{const w=$('w').value.trim();if(w){send('texto',w);$('w').value=''}};
+$('w').addEventListener('keydown',e=>{if(e.key==='Enter')$('s1').click()});
+function pad(cv){const S={strokes:[],cur:null},g=cv.getContext('2d');
+ S.init=()=>{const r=devicePixelRatio||1;cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r;g.setTransform(r,0,0,r,0,0);g.lineWidth=3.5;g.lineCap=g.lineJoin='round';g.strokeStyle='#f2f2f7';S.strokes=[]};
+ const p=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+ cv.addEventListener('pointerdown',e=>{S.cur=[p(e)];S.strokes.push(S.cur);cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',e=>{if(!S.cur)return;const q=p(e),l=S.cur[S.cur.length-1];g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(q[0],q[1]);g.stroke();S.cur.push(q)});
+ ['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>S.cur=null));
+ S.clear=()=>{g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.restore();S.strokes=[]};
+ S.code=()=>{const all=S.strokes.flat();if(all.length<8)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const[x,y]of all){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const s=100/Math.max(x1-x0,y1-y0,1),dx=(100-(x1-x0)*s)/2,dy=(100-(y1-y0)*s)/2;
+  return S.strokes.filter(q=>q.length>1).map(q=>{const k=Math.max(1,Math.floor(q.length/40)),o=[];for(let i=0;i<q.length;i+=k)o.push(q[i]);o.push(q[q.length-1]);
+   return'S'+o.map(([x,y])=>Math.round((x-x0)*s+dx)+' '+Math.round((y-y0)*s+dy)).join(' ')}).join('|')};return S}
+const pd=pad($('cv'));$('bc').onclick=pd.clear;
+$('s2').onclick=()=>{const c=pd.code();if(c){send('dibujo',c);pd.clear()}};
+</script></body></html>
